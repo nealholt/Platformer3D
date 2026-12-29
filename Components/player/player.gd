@@ -412,6 +412,11 @@ func handle_rigid_body_collisions() -> void:
 # player's particles once and luckily enough this automatically
 # occurred during the loading screen, so this is the solution
 # I'm sticking with for now.
+# HOWEVER, it doesn't work and I don't know why. Maybe it's not
+# actually on camera when it plays? That's the only thing I can
+# think of.
+# Also note, this is related to code in vfx_cacher in Wedge Wars
+# except that code works.
 func cache_particles() -> void:
 	# Get all particle children
 	var arr:Array[GPUParticles3D] = []

@@ -27,8 +27,6 @@ static var main_menu:MainMenu = null
 @onready var time_label:Label = $MenuGameWin/TimeContainer/Label
 @onready var button_next_level: Button = $MenuGameWin/ButtonNextLevel
 
-var fullscreen:bool = true
-
 
 func _ready() -> void:
 	# Make this scene statically accessible
@@ -58,11 +56,10 @@ func _unhandled_input(event:InputEvent) -> void:
 # Set Mode to "Exclusive Fullscreen"
 # Set Borderless on
 func _on_toggle_fullscreen_pressed() -> void:
-	fullscreen = !fullscreen
-	if fullscreen:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	else:
+	if DisplayServer.WINDOW_MODE_FULLSCREEN == DisplayServer.window_get_mode():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func _hide_menus() -> void:
 	menu_title.visible = false

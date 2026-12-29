@@ -192,6 +192,7 @@ bones/0/enabled = true
 bones/0/position = Vector3(0, 0, 0)
 bones/0/rotation = Quaternion(0, 0, 0, 1)
 bones/0/scale = Vector3(1, 1, 1)
+bones/0/skin_scale = Vector3(1, 1, 1)
 bones/1/name = "FaceBone"
 bones/1/parent = 0
 bones/1/rest = Transform3D(1, -7.105427e-15, -2.3841851e-07, 6.956168e-08, 0.95649064, 0.2917629, 2.2804508e-07, -0.29176286, 0.9564907, 0, 1.2925029, 0.8621061)
@@ -199,6 +200,7 @@ bones/1/enabled = true
 bones/1/position = Vector3(1.862656e-09, 1.3154662, 0.911313)
 bones/1/rotation = Quaternion(-0.113660425, -1.1843675e-07, 1.3549391e-08, 0.9935197)
 bones/1/scale = Vector3(1, 0.9999999, 1)
+bones/1/skin_scale = Vector3(1, 1, 1)
 
 [node name="Cube" type="MeshInstance3D" parent="Armature/Skeleton3D" unique_id=1952638508]
 mesh = SubResource("ArrayMesh_d63d2")
