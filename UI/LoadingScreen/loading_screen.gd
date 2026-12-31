@@ -17,21 +17,29 @@ class_name LoadingScreen extends CanvasLayer
 
 signal loading_screen_ready
 
+@export var skip_fade_in:bool = false
+@export var progress_label_pre_text:String = 'Loading Level: '
+
 @onready var animation_player: AnimationPlayer = $AnimationPlayer
 @onready var level_description_label: Label = $CenterContainer/VBoxContainer/LevelDescriptionLabel
 @onready var progress_label: Label = $CenterContainer/VBoxContainer/ProgressLabel
 
 func _ready() -> void:
-	await animation_player.animation_finished
+	animation_player.play('transition')
+	if skip_fade_in:
+		# Skip to the end of the fade-in immediately.
+		animation_player.seek(0.5,true)
+	else:
+		# Wait for the fade-in animation
+		await animation_player.animation_finished
 	loading_screen_ready.emit()
 
 func _on_progress_changed(new_value:float) -> void:
-	progress_label.text = 'Loading Level: '+str(int(100*new_value))+'%'
-	
-	pass # progress bar could be updated here
+	progress_label.text = progress_label_pre_text+str(int(100*new_value))+'%'
+	# progress bar could be updated here
 
 func _on_load_finished() -> void:
-	#progress_label.text = 'Press any key to continue'
+	progress_label.text = 'Press any key to continue'
 	# Play the fade out animation backwards to fade in
 	animation_player.play_backwards('transition')
 	await animation_player.animation_finished

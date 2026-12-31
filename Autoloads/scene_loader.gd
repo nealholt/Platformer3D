@@ -13,8 +13,13 @@ extends Node
 # https://www.youtube.com/watch?v=-renxc-EmUg
 # https://www.youtube.com/watch?v=dl2rUzXJtIU
 
+# However, there were still major flaws with this code, mainly
+# unhandled fail states. I (Neal Holtschulte) have made an attempt
+# to address these problems.
+
 signal progress_changed(progress:float)
 signal load_finished
+signal load_failed(error: Error)
 
 # According to this: https://forum.godotengine.org/t/parse-error-referenced-non-existent-resource/95356/5
 # "you shouldn’t use preload in autoload script because there will
@@ -37,46 +42,90 @@ var progress:Array = []
 var use_sub_threads:bool = false
 var new_load_screen:LoadingScreen
 
+# Prevent simultaneous calls to scene loader using this
+var is_loading:bool = false
+
 
 func _ready() -> void:
 	set_process(false)
 
 
-func load_scene(_scene_path:String) -> void:
+func load_scene(_scene_path:String, skip_screen:bool=false) -> void:
+	# Prevent simultaneous calls to load_scene
+	if is_loading:
+		push_warning('Scene loader is already loading a scene.')
+		return
+	is_loading = true
+	
 	scene_path = _scene_path
 	
-	new_load_screen = loading_screen.instantiate()
-	add_child(new_load_screen)
-	progress_changed.connect(new_load_screen._on_progress_changed)
-	load_finished.connect(new_load_screen._on_load_finished)
-	
-	await new_load_screen.loading_screen_ready
+	# Whether or not to use a loading screen
+	if !skip_screen:
+		cleanup_loading_screen()
+		new_load_screen = loading_screen.instantiate()
+		add_child(new_load_screen)
+		progress_changed.connect(new_load_screen._on_progress_changed)
+		load_finished.connect(new_load_screen._on_load_finished)
+		
+		await new_load_screen.loading_screen_ready
 	
 	start_load()
 
 
 func start_load() -> void:
-	var state:Error = ResourceLoader.load_threaded_request(scene_path, '', use_sub_threads)
-	if state == OK:
+	loaded_resource = null
+	progress.clear()
+	
+	var state: Error = ResourceLoader.load_threaded_request(scene_path, "", use_sub_threads)
+	
+	if state == OK or state == ERR_BUSY:
+		# ERR_BUSY can mean this resource is already being loaded.
+		# We can still monitor its existing load request.
 		set_process(true)
+	else:
+		finish_load_failed(state)
 
 
 func _process(_delta: float) -> void:
-	var load_status:ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(scene_path, progress)
-	progress_changed.emit(progress[0])
+	var load_status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(scene_path, progress)
+	
+	if !progress.is_empty():
+		progress_changed.emit(progress[0])
+	
 	match load_status:
-		ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, ResourceLoader.THREAD_LOAD_FAILED:
-			set_process(false)
+		ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			finish_load_failed(ERR_INVALID_PARAMETER)
+		
+		ResourceLoader.THREAD_LOAD_FAILED:
+			finish_load_failed(ERR_CANT_OPEN)
+		
 		ResourceLoader.THREAD_LOAD_LOADED:
-			loaded_resource = ResourceLoader.load_threaded_get(scene_path)
-			# The tutorial used this next get_tree line, but I load
-			# every level as a child of a very particular node in
-			# my main scene, so I'm not doing it this way. Instead
-			# the main scene will call get_loaded_scene() after
-			# it gets the load_finished signal.
-			#get_tree().change_scene_to_packed(loaded_resource)
-			load_finished.emit()
-			set_process(false)
+			var resource: Resource = ResourceLoader.load_threaded_get(scene_path)
+			if resource is PackedScene:
+				loaded_resource = resource as PackedScene
+				finish_loading()
+			else:
+				finish_load_failed(ERR_FILE_UNRECOGNIZED)
+		
+		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			pass
+
+
+func finish_loading() -> void:
+	set_process(false)
+	is_loading = false
+	load_finished.emit()
+
+
+func finish_load_failed(error: Error) -> void:
+	push_warning("SceneLoader failed to load scene [%s] with error [%s]" % [
+		scene_path, error_string(error)
+	])
+	set_process(false)
+	is_loading = false
+	loaded_resource = null
+	load_failed.emit(error)
+	load_finished.emit()
 
 
 # Don't call this until the scene is fully loaded!
@@ -86,3 +135,12 @@ func get_loaded_scene() -> PackedScene:
 
 func get_load_screen() -> LoadingScreen:
 	return new_load_screen
+
+
+# Disconnect and remove any previous loading screens.
+func cleanup_loading_screen() -> void:
+	if is_instance_valid(new_load_screen):
+		progress_changed.disconnect(new_load_screen._on_progress_changed)
+		load_finished.disconnect(new_load_screen._on_load_finished)
+		new_load_screen.queue_free()
+	new_load_screen = null
